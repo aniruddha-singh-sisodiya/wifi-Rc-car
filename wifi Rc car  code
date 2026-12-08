@@ -1,0 +1,231 @@
+
+#include <WiFi.h>
+#include <WebServer.h>
+
+// WiFi Settings
+const char* ssid = "RC_CAR";
+const char* password = "12345678";
+
+// L298N Connections
+#define IN1 26
+#define IN2 27
+#define IN3 25
+#define IN4 33
+
+WebServer server(80);
+
+// STOP
+void stopCar() {
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, LOW);
+}
+
+// Motor directions
+void forward() {
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+}
+
+void backward() {
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, HIGH);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+}
+
+void left() {
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, HIGH);
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+}
+
+void right() {
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+}
+
+// Mobile Control Page
+void handleRoot() {
+
+  String html = R"rawliteral(
+  <!DOCTYPE html>
+  <html>
+
+  <head>
+  <meta name="viewport"
+  content="width=device-width, initial-scale=1">
+
+  <title>KIRA RC CAR</title>
+
+  <style>
+
+  * {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: #171717;
+    color: white;
+    text-align: center;
+    font-family: Arial;
+    touch-action: manipulation;
+  }
+
+  button {
+    width: 110px;
+    height: 75px;
+    margin: 8px;
+    font-size: 17px;
+    border: none;
+    border-radius: 15px;
+    background: #2196F3;
+    color: white;
+
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+
+    touch-action: none;
+  }
+
+  .stop {
+    background: red;
+  }
+
+  </style>
+  </head>
+
+  <body oncontextmenu="return false;">
+
+  <h2>KIRA RC CAR</h2>
+
+  <button
+  onpointerdown="move('forward')"
+  onpointerup="move('stop')"
+  onpointercancel="move('stop')"
+  onpointerleave="move('stop')">
+  FORWARD
+  </button>
+
+  <br>
+
+  <button
+  onpointerdown="move('left')"
+  onpointerup="move('stop')"
+  onpointercancel="move('stop')"
+  onpointerleave="move('stop')">
+  LEFT
+  </button>
+
+  <button class="stop"
+  onclick="move('stop')">
+  STOP
+  </button>
+
+  <button
+  onpointerdown="move('right')"
+  onpointerup="move('stop')"
+  onpointercancel="move('stop')"
+  onpointerleave="move('stop')">
+  RIGHT
+  </button>
+
+  <br>
+
+  <button
+  onpointerdown="move('backward')"
+  onpointerup="move('stop')"
+  onpointercancel="move('stop')"
+  onpointerleave="move('stop')">
+  BACKWARD
+  </button>
+
+  <script>
+
+  function move(direction) {
+    fetch('/move?dir=' + direction);
+  }
+
+  document.addEventListener('contextmenu',
+    function(e) {
+      e.preventDefault();
+    }
+  );
+
+  </script>
+
+  </body>
+  </html>
+  )rawliteral";
+
+  server.send(200, "text/html", html);
+}
+
+// Corrected Movement Mapping
+void handleMove() {
+
+  String direction = server.arg("dir");
+
+  if (direction == "forward") {
+    right();
+  }
+
+  else if (direction == "backward") {
+    left();
+  }
+
+  else if (direction == "left") {
+    backward();
+  }
+
+  else if (direction == "right") {
+    forward();
+  }
+
+  else {
+    stopCar();
+  }
+
+  server.send(200, "text/plain", "OK");
+}
+
+// Setup
+void setup() {
+
+  Serial.begin(115200);
+
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+  pinMode(IN3, OUTPUT);
+  pinMode(IN4, OUTPUT);
+
+  stopCar();
+
+  WiFi.softAP(ssid, password);
+
+  Serial.println("WiFi Started");
+  Serial.print("IP Address: ");
+  Serial.println(WiFi.softAPIP());
+
+  server.on("/", handleRoot);
+  server.on("/move", handleMove);
+
+  server.begin();
+
+  Serial.println("Server Started");
+}
+
+// Main Loop
+void loop() {
+  server.handleClient();
+}
